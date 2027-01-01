@@ -1381,6 +1381,8 @@
     box-shadow: 3px 3px 0px #020617;
   }
   .exam-hud-head {
+    flex-wrap: wrap;
+    gap: 4px;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -1391,6 +1393,7 @@
     margin-bottom: 7px;
   }
   .exam-date-tag {
+    color-scheme: dark;
     background: rgba(59, 130, 246, 0.22);
     border: 1px solid rgba(96, 165, 250, 0.4);
     color: #93c5fd;
@@ -1527,8 +1530,8 @@
       </div>
       <div class="exam-hud-card">
         <div class="exam-hud-head">
-          <span><span class="live-dot"></span>LIVE EXAM COUNTDOWN</span>
-          <span class="exam-date-tag">NOV 27, 2026</span>
+          <span><span class="live-dot"></span>EXAM · 9 AM IST</span>
+          <input type="date" id="examDate" class="exam-date-tag" aria-label="Exam date at 9 AM India time" />
         </div>
         <div class="exam-tiles" id="daysLeftChip">
           <span class="cd-bracket">[</span>
@@ -5397,42 +5400,32 @@ window.downloadRealPdf = function() {
 
 let countdownIntervalId = null;
 
-function updateCountdownChip() {
-  const sideChip = document.getElementById('daysLeftChip');
-  const topChip = document.getElementById('topbarLiveTimer');
-  const examDate = new Date('2026-11-27T09:00:00+05:30');
-  const now = new Date();
-  const diffMs = examDate.getTime() - now.getTime();
+const examInput = document.getElementById('examDate');
+const examKey = 'padhle.examDate';
+try { examInput.value = localStorage.getItem(examKey) || ''; } catch {}
+examInput.addEventListener('change', () => {
+  try { localStorage.setItem(examKey, examInput.value); } catch {}
+  updateCountdownChip();
+});
 
+function updateCountdownChip(now = new Date()) {
+  const end = Date.parse(examInput.value + 'T09:00:00+05:30');
+  const remaining = end - now.getTime();
+  const active = Boolean(examInput.value) && remaining > 0;
+  const seconds = active ? Math.ceil(remaining / 1000) : 0;
   const pad = n => String(n).padStart(2, '0');
-
-  // Countdown before the exam, live clock once it starts.
-  // Bracketed so the topbar pill reads as one bounded value.
-  let label = '';
-  if (diffMs > 0) {
-    const totalSec = Math.floor(diffMs / 1000);
-    const d = Math.floor(totalSec / 86400);
-    const h = Math.floor((totalSec % 86400) / 3600);
-    const m = Math.floor((totalSec % 3600) / 60);
-    const s = totalSec % 60;
-    label = `[${d}d ${pad(h)}h ${pad(m)}m ${pad(s)}s]`;
-  } else {
-    label = `[LIVE ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}]`;
-  }
-
-  const cdD = document.getElementById('cdD');
-  const cdH = document.getElementById('cdH');
-  const cdM = document.getElementById('cdM');
-  const cdS = document.getElementById('cdS');
-  if (diffMs > 0 && cdD && cdH && cdM && cdS) {
-    const totalSec = Math.floor(diffMs / 1000);
-    const pad = n => String(n).padStart(2, '0');
-    cdD.textContent = pad(Math.floor(totalSec / 86400));
-    cdH.textContent = pad(Math.floor((totalSec % 86400) / 3600));
-    cdM.textContent = pad(Math.floor((totalSec % 3600) / 60));
-    cdS.textContent = pad(totalSec % 60);
-  }
-  if (topChip) topChip.textContent = label;
+  const values = [
+    Math.floor(seconds / 86400), Math.floor(seconds / 3600) % 24,
+    Math.floor(seconds / 60) % 60, seconds % 60
+  ];
+  ['cdD', 'cdH', 'cdM', 'cdS'].forEach((id, i) => {
+    const tile = document.getElementById(id);
+    if (tile) tile.textContent = active ? pad(values[i]) : '--';
+  });
+  const clock = document.getElementById('topbarLiveTimer');
+  if (clock) clock.textContent = active
+    ? `[${values[0]}d ${pad(values[1])}h ${pad(values[2])}m ${pad(values[3])}s]`
+    : `[LIVE ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}]`;
 }
 
 /* ============================================================================
